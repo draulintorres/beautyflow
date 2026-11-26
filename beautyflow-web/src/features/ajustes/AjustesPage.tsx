@@ -269,31 +269,36 @@ export function AjustesPage() {
         <p className={styles.sub}>Datos del negocio y notificaciones</p>
       </div>
 
-      {/* Guía de primeros pasos: reabre la tarjeta del Inicio aunque la
-          empresa sea anterior a la fecha de corte (mostrarSiempre:true) o
-          ya se hubiera cerrado (cerrado:false) -- ver PrimerosPasosCard. */}
-      <div className={styles.card}>
-        <h2 className={styles.cardTitle}>Guía de primeros pasos</h2>
-        <p className={styles.fieldHint} style={{ marginBottom: 12 }}>
-          Vuelve a mostrar la lista de pasos para configurar tu negocio en el Inicio.
-        </p>
-        <button
-          type="button"
-          className={styles.btnSave}
-          disabled={patchOnboarding.isPending}
-          onClick={() => {
-            patchOnboarding.mutate(
-              { cerrado: false, mostrarSiempre: true },
-              {
-                onSuccess: () => navigate('/dashboard'),
-                onError: (e) => showToast(errMsg(e), false),
-              },
-            );
-          }}
-        >
-          {patchOnboarding.isPending ? 'Abriendo…' : 'Ver guía'}
-        </button>
-      </div>
+      {/* Guía de primeros pasos: exclusiva de OWNER (igual que /onboarding/estado
+          en el backend, ver onboarding.controller.ts) -- un ADMIN no puede
+          reabrir una guía que de todas formas no puede ver. Reabre la
+          tarjeta del Inicio aunque la empresa sea anterior a la fecha de
+          corte (mostrarSiempre:true) o ya se hubiera cerrado (cerrado:false)
+          -- ver PrimerosPasosCard. */}
+      {esOwner && (
+        <div className={styles.card}>
+          <h2 className={styles.cardTitle}>Guía de primeros pasos</h2>
+          <p className={styles.fieldHint} style={{ marginBottom: 12 }}>
+            Vuelve a mostrar la lista de pasos para configurar tu negocio en el Inicio.
+          </p>
+          <button
+            type="button"
+            className={styles.btnSave}
+            disabled={patchOnboarding.isPending}
+            onClick={() => {
+              patchOnboarding.mutate(
+                { cerrado: false, mostrarSiempre: true },
+                {
+                  onSuccess: () => navigate('/dashboard'),
+                  onError: (e) => showToast(errMsg(e), false),
+                },
+              );
+            }}
+          >
+            {patchOnboarding.isPending ? 'Abriendo…' : 'Ver guía'}
+          </button>
+        </div>
+      )}
 
       {/* Apariencia: preferencia visual PERSONAL, no de negocio — visible
           para cualquier usuario logueado (a diferencia de "Seguridad" más

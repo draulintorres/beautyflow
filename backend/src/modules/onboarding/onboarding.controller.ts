@@ -7,9 +7,9 @@ import { Roles } from '../../core/auth/decorators/auth.decorators';
 export class OnboardingController {
   constructor(private readonly onboarding: OnboardingService) {}
 
-  /** La guía de primeros pasos es exclusiva de OWNER y ADMIN. */
+  /** La guía de primeros pasos es exclusiva del OWNER. */
   @Get('estado')
-  @Roles('OWNER', 'ADMIN')
+  @Roles('OWNER')
   estado() {
     return this.onboarding.estado();
   }

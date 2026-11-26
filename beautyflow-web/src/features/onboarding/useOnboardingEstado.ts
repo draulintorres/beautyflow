@@ -32,9 +32,9 @@ export interface OnboardingPreferenciasPatch {
 export const ONBOARDING_ESTADO_KEY = ['onboarding-estado'] as const;
 
 /**
- * GET /onboarding/estado — solo OWNER/ADMIN tienen acceso (@Roles en el
- * backend); `enabled` lo replica acá para que los demás roles NUNCA
- * disparen la petición (evita un 403 de red innecesario en cada carga del
+ * GET /onboarding/estado — solo OWNER tiene acceso (@Roles en el backend);
+ * `enabled` lo replica acá para que ningún otro rol (ADMIN incluido) NUNCA
+ * dispare la petición (evita un 403 de red innecesario en cada carga del
  * Inicio para el resto del equipo). `staleTime: 0` + `refetchOnMount:
  * 'always'` para que, al volver al Inicio después de crear un servicio/
  * cliente/etc. desde otra pantalla, los pasos se marquen solos sin recargar
@@ -42,7 +42,7 @@ export const ONBOARDING_ESTADO_KEY = ['onboarding-estado'] as const;
  */
 export function useOnboardingEstado() {
   const rol = useAuthStore((s) => s.user?.rol);
-  const habilitado = rol === 'OWNER' || rol === 'ADMIN';
+  const habilitado = rol === 'OWNER';
 
   return useQuery<OnboardingEstado>({
     queryKey: ONBOARDING_ESTADO_KEY,
