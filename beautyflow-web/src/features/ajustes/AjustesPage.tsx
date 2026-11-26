@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth';
@@ -11,6 +12,7 @@ import {
   olvidarDispositivoLocal,
   soportaWebAuthn,
 } from '../../lib/webauthn';
+import { usePatchOnboardingPreferencias } from '../onboarding/useOnboardingEstado';
 import styles from './AjustesPage.module.css';
 
 interface DispositivoHuella {
@@ -49,11 +51,25 @@ const errMsg = (e: unknown) => {
 
 export function AjustesPage() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const authUser = useAuthStore((s) => s.user);
   const esOwner = authUser?.rol === 'OWNER';
+
+  // Deep-link desde la guía de primeros pasos (ej. "/ajustes#impuestos"):
+  // no hay enrutador de scroll-a-ancla en el proyecto, así que se hace a
+  // mano al montar. Si la sección referenciada no existe todavía en el DOM
+  // (ej. "#impuestos"/"#metodos-pago" para un ADMIN, que no las ve) no pasa
+  // nada -- simplemente no hace scroll.
+  useEffect(() => {
+    if (!window.location.hash) return;
+    const id = window.location.hash.slice(1);
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
+  const patchOnboarding = usePatchOnboardingPreferencias();
 
   const showToast = (msg: string, ok = true) => {
     setToast({ msg, ok });
@@ -253,6 +269,32 @@ export function AjustesPage() {
         <p className={styles.sub}>Datos del negocio y notificaciones</p>
       </div>
 
+      {/* Guía de primeros pasos: reabre la tarjeta del Inicio aunque la
+          empresa sea anterior a la fecha de corte (mostrarSiempre:true) o
+          ya se hubiera cerrado (cerrado:false) -- ver PrimerosPasosCard. */}
+      <div className={styles.card}>
+        <h2 className={styles.cardTitle}>Guía de primeros pasos</h2>
+        <p className={styles.fieldHint} style={{ marginBottom: 12 }}>
+          Vuelve a mostrar la lista de pasos para configurar tu negocio en el Inicio.
+        </p>
+        <button
+          type="button"
+          className={styles.btnSave}
+          disabled={patchOnboarding.isPending}
+          onClick={() => {
+            patchOnboarding.mutate(
+              { cerrado: false, mostrarSiempre: true },
+              {
+                onSuccess: () => navigate('/dashboard'),
+                onError: (e) => showToast(errMsg(e), false),
+              },
+            );
+          }}
+        >
+          {patchOnboarding.isPending ? 'Abriendo…' : 'Ver guía'}
+        </button>
+      </div>
+
       {/* Apariencia: preferencia visual PERSONAL, no de negocio — visible
           para cualquier usuario logueado (a diferencia de "Seguridad" más
           abajo, que sí es solo-OWNER). Se guarda solo en este dispositivo
@@ -348,7 +390,7 @@ export function AjustesPage() {
         </div>
       )}
 
-      <div className={styles.card}>
+      <div className={styles.card} id="datos-negocio">
         <h2 className={styles.cardTitle}>Datos del negocio</h2>
         <div className={styles.formGrid}>
           <div className={`${styles.formField} ${styles.fieldFull}`}>
@@ -426,7 +468,7 @@ export function AjustesPage() {
       </div>
 
       {esOwner && (
-        <div className={styles.card}>
+        <div className={styles.card} id="impuestos">
           <h2 className={styles.cardTitle}>Impuestos</h2>
           <div className={styles.toggleSection}>
             <div className={styles.toggleRow}>
@@ -454,7 +496,7 @@ export function AjustesPage() {
       )}
 
       {esOwner && (
-        <div className={styles.card}>
+        <div className={styles.card} id="metodos-pago">
           <h2 className={styles.cardTitle}>Métodos de Pago</h2>
           <p className={styles.fieldHint} style={{ marginBottom: 12 }}>
             Los métodos activos son los que aparecen para elegir al cobrar en el POS. Activa los que
