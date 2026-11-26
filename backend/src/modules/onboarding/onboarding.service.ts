@@ -6,6 +6,7 @@ import { getOnboardingDesde } from './onboarding.constants';
 import {
   normalizarOnboarding,
   fusionarOnboarding,
+  fusionarPreferenciasJson,
   calcularPasos,
   calcularElegible,
   calcularMostrar,
@@ -107,6 +108,7 @@ export class OnboardingService {
 
       const actual = normalizarOnboarding(usuario.preferencias);
       const fusionado = fusionarOnboarding(actual, dto);
+      const preferenciasCompletas = fusionarPreferenciasJson(usuario.preferencias, fusionado);
 
       // Defensa en profundidad: la extensión de `.db.*` ya fusiona
       // `empresaId` en el `where` de cualquier `update`/`updateMany` sobre
@@ -118,7 +120,7 @@ export class OnboardingService {
       // global que vive en otro archivo.
       const { count } = await tx.usuario.updateMany({
         where: { id: usuarioId, empresaId },
-        data: { preferencias: { onboarding: fusionado } },
+        data: { preferencias: preferenciasCompletas },
       });
       if (count !== 1) throw new NotFoundException('Usuario no encontrado');
 

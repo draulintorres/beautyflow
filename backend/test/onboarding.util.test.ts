@@ -3,6 +3,7 @@ import * as assert from 'node:assert/strict';
 import {
   normalizarOnboarding,
   fusionarOnboarding,
+  fusionarPreferenciasJson,
   calcularPasos,
   aplicaHorarios,
   calcularElegible,
@@ -274,4 +275,26 @@ test('fusionarOnboarding: patch vacío devuelve exactamente lo mismo que actual'
   };
   const r = fusionarOnboarding(actual as any, {});
   assert.deepEqual(r, actual);
+});
+
+// ---------- fusionarPreferenciasJson ----------
+
+test('fusionarPreferenciasJson: conserva otras claves ya presentes en preferencias', () => {
+  const previas = { otra: 1, onboarding: { cerrado: true } };
+  const r = fusionarPreferenciasJson(previas, {
+    ...ONBOARDING_PREFERENCIAS_DEFAULT,
+    cerrado: false,
+  });
+  assert.equal((r as any).otra, 1);
+  assert.equal((r as any).onboarding.cerrado, false);
+});
+
+test('fusionarPreferenciasJson: preferencias=null -> solo queda la clave onboarding', () => {
+  const r = fusionarPreferenciasJson(null, ONBOARDING_PREFERENCIAS_DEFAULT);
+  assert.deepEqual(r, { onboarding: ONBOARDING_PREFERENCIAS_DEFAULT });
+});
+
+test('fusionarPreferenciasJson: preferencias es un array (forma inesperada) -> se ignora, no se spreadea', () => {
+  const r = fusionarPreferenciasJson([1, 2, 3], ONBOARDING_PREFERENCIAS_DEFAULT);
+  assert.deepEqual(r, { onboarding: ONBOARDING_PREFERENCIAS_DEFAULT });
 });

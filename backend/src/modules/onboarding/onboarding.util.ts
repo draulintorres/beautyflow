@@ -87,6 +87,26 @@ export function fusionarOnboarding(
   };
 }
 
+/**
+ * Fusiona el `onboarding` ya calculado dentro de la columna `preferencias`
+ * completa, conservando cualquier otra clave que ya hubiera ahí (ej. una
+ * futura preferencia ajena a onboarding). `Json` de Prisma puede llegar
+ * como `null`, array, u otro primitivo -- solo se conserva cuando es
+ * efectivamente un objeto plano.
+ */
+export function fusionarPreferenciasJson(
+  preferenciasPrevias: unknown,
+  onboardingFusionado: OnboardingPreferencias,
+): Record<string, unknown> {
+  const base =
+    typeof preferenciasPrevias === 'object' &&
+    preferenciasPrevias !== null &&
+    !Array.isArray(preferenciasPrevias)
+      ? (preferenciasPrevias as Record<string, unknown>)
+      : {};
+  return { ...base, onboarding: onboardingFusionado };
+}
+
 export interface PasoEstado {
   clave: OnboardingPasoClave;
   hecho: boolean;
