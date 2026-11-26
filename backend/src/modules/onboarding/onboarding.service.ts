@@ -7,7 +7,6 @@ import {
   normalizarOnboarding,
   fusionarOnboarding,
   calcularPasos,
-  aplicaHorarios,
   calcularElegible,
   calcularMostrar,
   calcularCompleta,
@@ -60,38 +59,17 @@ export class OnboardingService {
     if (!empresa) throw new NotFoundException('Empresa no encontrada');
 
     const prefs = normalizarOnboarding(usuario?.preferencias);
-    const horariosAplican = aplicaHorarios(prefs.trabajoSolo, hayEmpleadoReal > 0);
 
-    // EmpleadoHorario NO tiene empresaId propio y NO está en TENANT_MODELS
-    // ni en RELATION_TENANT_MODELS (ver la nota de ambos sets en
-    // prisma.service.ts) -- `prisma.db.empleadoHorario` NO lo intercepta
-    // (cae en el `if (!isTenant && !isSoftDelete && !relationField) return
-    // query(args)` de la extensión), así que filtrar a mano por la
-    // relación con el empleado es la ÚNICA forma de aislarlo por tenant.
-    // El `where` exige las 4 condiciones a la vez: empresaId exacto del
-    // tenant actual, empleado no borrado, que no sea el empleado-fantasma
-    // del dueño, y que el propio empleado esté activo -- ningún horario de
-    // otra empresa puede fugar por acá.
-    const hayHorarioEmpleadoReal = horariosAplican
-      ? (await this.prisma.db.empleadoHorario.count({
-          where: {
-            activo: true,
-            empleado: {
-              empresaId,
-              deletedAt: null,
-              esCuentaDueno: false,
-              activo: true,
-            },
-          },
-        })) > 0
-      : false;
-
+    // horarios es SOLO manual desde FASE 1b (ver onboarding.util.ts): ya no
+    // se consulta EmpleadoHorario acá. POST /empleados crea 7 horarios
+    // activos por defecto al dar de alta un empleado, así que detectarlo
+    // automáticamente marcaba el paso como hecho de inmediato sin que
+    // significara que el dueño revisó algo.
     const pasos = calcularPasos(
       {
         hayDatosCompletos: !!empresa.telefono?.trim() && !!empresa.direccion?.trim(),
         hayServicioActivo: hayServicioActivo > 0,
         hayEmpleadoReal: hayEmpleadoReal > 0,
-        hayHorarioEmpleadoReal,
         hayMetodoPagoNoEfectivo: hayMetodoPagoNoEfectivo > 0,
         hayAperturaCaja: hayAperturaCaja > 0,
         hayCliente: hayCliente > 0,

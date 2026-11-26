@@ -99,8 +99,6 @@ export interface DatosPasos {
   hayDatosCompletos: boolean;
   hayServicioActivo: boolean;
   hayEmpleadoReal: boolean;
-  /** Solo relevante si `aplicaHorarios(trabajoSolo, hayEmpleadoReal)` es true. */
-  hayHorarioEmpleadoReal: boolean;
   hayMetodoPagoNoEfectivo: boolean;
   hayAperturaCaja: boolean;
   hayCliente: boolean;
@@ -133,7 +131,11 @@ export function calcularPasos(datos: DatosPasos, prefs: OnboardingPreferencias):
     construirPaso('datos', datos.hayDatosCompletos, true, prefs),
     construirPaso('servicios', datos.hayServicioActivo, true, prefs),
     construirPaso('equipo', datos.hayEmpleadoReal || prefs.trabajoSolo, true, prefs),
-    construirPaso('horarios', datos.hayHorarioEmpleadoReal, horariosAplica, prefs),
+    // horarios es SOLO manual, igual que itbis: POST /empleados ya crea 7
+    // horarios activos por defecto al dar de alta un empleado, así que
+    // detectarlo automáticamente marcaba el paso como hecho de inmediato
+    // sin que el dueño hubiera revisado nada (ver FASE 1b).
+    construirPaso('horarios', false, horariosAplica, prefs),
     construirPaso('metodosPago', datos.hayMetodoPagoNoEfectivo, true, prefs),
     // itbis es SOLO manual -- nunca se detecta automáticamente (ver COMMIT 2).
     construirPaso('itbis', false, true, prefs),

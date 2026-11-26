@@ -60,7 +60,6 @@ const DATOS_VACIOS = {
   hayDatosCompletos: false,
   hayServicioActivo: false,
   hayEmpleadoReal: false,
-  hayHorarioEmpleadoReal: false,
   hayMetodoPagoNoEfectivo: false,
   hayAperturaCaja: false,
   hayCliente: false,
@@ -94,7 +93,7 @@ test('calcularPasos: trabajoSolo=true -> equipo hecho=true automáticamente, hor
   assert.equal(horarios.aplica, false);
 });
 
-test('calcularPasos: hay empleado real -> horarios sí aplica', () => {
+test('calcularPasos: hay empleado real -> horarios sí aplica, pero sigue sin hecho (es manual)', () => {
   const pasos = calcularPasos(
     { ...DATOS_VACIOS, hayEmpleadoReal: true },
     { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] },
@@ -102,6 +101,47 @@ test('calcularPasos: hay empleado real -> horarios sí aplica', () => {
   const horarios = pasos.find((p) => p.clave === 'horarios')!;
   assert.equal(horarios.aplica, true);
   assert.equal(horarios.hecho, false);
+  assert.equal(horarios.marcadoManual, false);
+});
+
+// ---------- horarios: SOLO manual desde FASE 1b (POST /empleados ya crea
+// 7 horarios activos por defecto -- detectarlo automáticamente no
+// significaba que el dueño revisó nada) ----------
+
+test('horarios: trabajoSolo=true -> aplica=false, sin importar empleados', () => {
+  const pasos = calcularPasos(
+    { ...DATOS_VACIOS, hayEmpleadoReal: true },
+    { ...ONBOARDING_PREFERENCIAS_DEFAULT, trabajoSolo: true, pasosMarcados: [] },
+  );
+  const horarios = pasos.find((p) => p.clave === 'horarios')!;
+  assert.equal(horarios.aplica, false);
+  assert.equal(horarios.hecho, false);
+});
+
+test('horarios: sin empleados reales -> aplica=false', () => {
+  const pasos = calcularPasos(DATOS_VACIOS, { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] });
+  const horarios = pasos.find((p) => p.clave === 'horarios')!;
+  assert.equal(horarios.aplica, false);
+});
+
+test('horarios: con empleado real y sin marcar -> aplica=true, hecho=false (nunca automático)', () => {
+  const pasos = calcularPasos(
+    { ...DATOS_VACIOS, hayEmpleadoReal: true },
+    { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] },
+  );
+  const horarios = pasos.find((p) => p.clave === 'horarios')!;
+  assert.equal(horarios.aplica, true);
+  assert.equal(horarios.hecho, false);
+});
+
+test('horarios: marcado a mano en pasosMarcados -> hecho=true', () => {
+  const pasos = calcularPasos(
+    { ...DATOS_VACIOS, hayEmpleadoReal: true },
+    { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: ['horarios'] },
+  );
+  const horarios = pasos.find((p) => p.clave === 'horarios')!;
+  assert.equal(horarios.hecho, true);
+  assert.equal(horarios.marcadoManual, true);
 });
 
 test('calcularPasos: itbis nunca se detecta automáticamente, solo por pasosMarcados', () => {
@@ -114,13 +154,12 @@ test('calcularPasos: itbis nunca se detecta automáticamente, solo por pasosMarc
   assert.equal(itbis.marcadoManual, true);
 });
 
-test('calcularPasos: cada dato en true marca su paso correspondiente hecho', () => {
+test('calcularPasos: cada dato en true marca su paso correspondiente hecho (salvo los solo-manuales)', () => {
   const pasos = calcularPasos(
     {
       hayDatosCompletos: true,
       hayServicioActivo: true,
       hayEmpleadoReal: true,
-      hayHorarioEmpleadoReal: true,
       hayMetodoPagoNoEfectivo: true,
       hayAperturaCaja: true,
       hayCliente: true,
@@ -129,9 +168,12 @@ test('calcularPasos: cada dato en true marca su paso correspondiente hecho', () 
     { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] },
   );
   for (const p of pasos) {
-    if (p.clave === 'itbis') continue; // itbis es solo manual, se cubre arriba
+    // itbis y horarios son solo manuales, se cubren en sus propios tests.
+    if (p.clave === 'itbis' || p.clave === 'horarios') continue;
     assert.equal(p.hecho, true, `paso ${p.clave} debía quedar hecho`);
   }
+  const horarios = pasos.find((p) => p.clave === 'horarios')!;
+  assert.equal(horarios.hecho, false, 'horarios NUNCA queda hecho solo por datos, es manual');
 });
 
 // ---------- calcularCompleta ----------
