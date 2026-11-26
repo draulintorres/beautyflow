@@ -540,6 +540,12 @@ model Usuario {
   debeChangePassword Boolean @default(false) @map("debe_change_password")
   ultimoLogin  DateTime? @map("ultimo_login")
 
+  // Preferencias del propio usuario (guía de primeros pasos, por ahora) --
+  // nullable y sin default a propósito: fila existente = null = "sin
+  // preferencias guardadas todavía", el servicio decide los valores por
+  // defecto en memoria, nunca hace falta backfill. { onboarding: {...} }.
+  preferencias Json?
+
   // Recuperación de contraseña
   resetToken        String?   @map("reset_token")
   resetTokenExpires DateTime? @map("reset_token_expires")
