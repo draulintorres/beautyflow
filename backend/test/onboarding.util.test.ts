@@ -2,6 +2,7 @@ import test from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
   normalizarOnboarding,
+  fusionarOnboarding,
   calcularPasos,
   aplicaHorarios,
   calcularElegible,
@@ -191,4 +192,44 @@ test('calcularMostrar: no elegible pero mostrarSiempre=true y no cerrada -> true
 
 test('calcularMostrar: no elegible, mostrarSiempre=true, pero cerrada -> false', () => {
   assert.equal(calcularMostrar(false, true, true), false);
+});
+
+// ---------- fusionarOnboarding ----------
+
+test('fusionarOnboarding: campo no enviado (undefined) no pisa el valor guardado', () => {
+  const actual = { ...ONBOARDING_PREFERENCIAS_DEFAULT, cerrado: true, pasosMarcados: ['datos'] as const };
+  const r = fusionarOnboarding(actual as any, { trabajoSolo: true });
+  assert.equal(r.cerrado, true); // no se tocó
+  assert.equal(r.trabajoSolo, true); // sí se tocó
+  assert.deepEqual(r.pasosMarcados, ['datos']); // no se tocó
+});
+
+test('fusionarOnboarding: pasosMarcados se UNE con lo ya guardado, sin duplicar', () => {
+  const actual = { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: ['datos', 'caja'] as const };
+  const r = fusionarOnboarding(actual as any, { pasosMarcados: ['caja', 'itbis'] });
+  assert.deepEqual([...r.pasosMarcados].sort(), ['caja', 'datos', 'itbis']);
+});
+
+test('fusionarOnboarding: enviar pasosMarcados:[] no borra lo ya guardado (unión con vacío)', () => {
+  const actual = { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: ['datos'] as const };
+  const r = fusionarOnboarding(actual as any, { pasosMarcados: [] });
+  assert.deepEqual(r.pasosMarcados, ['datos']);
+});
+
+test('fusionarOnboarding: enviar cerrado=false explícito sí lo cambia (no es "no enviado")', () => {
+  const actual = { ...ONBOARDING_PREFERENCIAS_DEFAULT, cerrado: true, pasosMarcados: [] as const };
+  const r = fusionarOnboarding(actual as any, { cerrado: false });
+  assert.equal(r.cerrado, false);
+});
+
+test('fusionarOnboarding: patch vacío devuelve exactamente lo mismo que actual', () => {
+  const actual = {
+    cerrado: true,
+    pasosMarcados: ['datos', 'caja'] as const,
+    trabajoSolo: true,
+    guiaRolVista: true,
+    mostrarSiempre: true,
+  };
+  const r = fusionarOnboarding(actual as any, {});
+  assert.deepEqual(r, actual);
 });

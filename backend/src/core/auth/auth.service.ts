@@ -15,6 +15,7 @@ import { EmailService } from '../email/email.service';
 import { RateLimiterService } from '../common/rate-limiter.service';
 import { TooManyRequestsException } from '../common/too-many-requests.exception';
 import { normalizarIp } from '../common/normalizar-ip.util';
+import { normalizarOnboarding } from '../../modules/onboarding/onboarding.util';
 import {
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -382,6 +383,11 @@ export class AuthService {
         verAgendaInquilinos: usuario.empresa.verAgendaInquilinos,
       },
       empleadoId: usuario.empleado?.id ?? null,
+      // Guía de primeros pasos (aditivo): siempre con forma completa y
+      // valores por defecto (nunca null "pelado") para que el frontend no
+      // tenga que replicar los defaults -- una fila vieja con
+      // preferencias=NULL da exactamente el mismo resultado que una nueva.
+      preferencias: { onboarding: normalizarOnboarding(usuario.preferencias) },
     };
   }
 
@@ -619,6 +625,7 @@ export class AuthService {
       nombre: string;
       email: string;
       debeChangePassword: boolean;
+      preferencias?: unknown;
     },
     rolKey: RoleKey,
     empresaId: string,
@@ -642,6 +649,9 @@ export class AuthService {
         // El frontend bloquea el acceso al resto de la app (ProtectedRoute)
         // hasta que el usuario complete /auth/cambiar-password-inicial.
         debeChangePassword: usuario.debeChangePassword,
+        // Guía de primeros pasos (aditivo) -- mismo criterio que /auth/me:
+        // siempre con forma completa y defaults, nunca null "pelado".
+        preferencias: { onboarding: normalizarOnboarding(usuario.preferencias) },
       },
     };
   }
