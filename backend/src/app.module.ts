@@ -29,6 +29,7 @@ import { ClientesModule } from './modules/clientes/clientes.module';
 import { PosModule } from './modules/pos/pos.module';
 import { InventarioModule } from './modules/inventario/inventario.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { ReportesModule } from './modules/reportes/reportes.module';
 import { LiquidacionesModule } from './modules/liquidaciones/liquidaciones.module';
 import { AlquilerModule } from './modules/alquiler/alquiler.module';
@@ -62,6 +63,7 @@ import { SuperAdminModule } from './modules/superadmin/superadmin.module';
     PosModule,
     InventarioModule,
     DashboardModule,
+    OnboardingModule,
     ReportesModule,
     LiquidacionesModule,
     AlquilerModule,

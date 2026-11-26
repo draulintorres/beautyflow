@@ -1,0 +1,194 @@
+import test from 'node:test';
+import * as assert from 'node:assert/strict';
+import {
+  normalizarOnboarding,
+  calcularPasos,
+  aplicaHorarios,
+  calcularElegible,
+  calcularMostrar,
+  calcularCompleta,
+  ONBOARDING_PREFERENCIAS_DEFAULT,
+} from '../src/modules/onboarding/onboarding.util';
+
+// ---------- normalizarOnboarding ----------
+
+test('normalizarOnboarding: preferencias null -> defaults, pasosMarcados vacío', () => {
+  const r = normalizarOnboarding(null);
+  assert.deepEqual(r, { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] });
+});
+
+test('normalizarOnboarding: objeto sin clave "onboarding" -> defaults', () => {
+  const r = normalizarOnboarding({});
+  assert.deepEqual(r, { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] });
+});
+
+test('normalizarOnboarding: filtra claves de pasosMarcados que no son válidas', () => {
+  const r = normalizarOnboarding({
+    onboarding: { pasosMarcados: ['itbis', 'noexiste', 'caja', 123] },
+  });
+  assert.deepEqual(r.pasosMarcados, ['itbis', 'caja']);
+});
+
+test('normalizarOnboarding: lee cerrado/trabajoSolo/guiaRolVista/mostrarSiempre reales', () => {
+  const r = normalizarOnboarding({
+    onboarding: { cerrado: true, trabajoSolo: true, guiaRolVista: true, mostrarSiempre: true },
+  });
+  assert.equal(r.cerrado, true);
+  assert.equal(r.trabajoSolo, true);
+  assert.equal(r.guiaRolVista, true);
+  assert.equal(r.mostrarSiempre, true);
+});
+
+// ---------- aplicaHorarios ----------
+
+test('aplicaHorarios: false si trabaja solo, aunque tenga empleados reales', () => {
+  assert.equal(aplicaHorarios(true, true), false);
+});
+
+test('aplicaHorarios: false si no tiene empleados reales, aunque no trabaje solo', () => {
+  assert.equal(aplicaHorarios(false, false), false);
+});
+
+test('aplicaHorarios: true solo cuando no trabaja solo Y sí tiene empleados reales', () => {
+  assert.equal(aplicaHorarios(false, true), true);
+});
+
+// ---------- calcularPasos ----------
+
+const DATOS_VACIOS = {
+  hayDatosCompletos: false,
+  hayServicioActivo: false,
+  hayEmpleadoReal: false,
+  hayHorarioEmpleadoReal: false,
+  hayMetodoPagoNoEfectivo: false,
+  hayAperturaCaja: false,
+  hayCliente: false,
+  hayVentaOCita: false,
+};
+
+test('calcularPasos: empresa nueva y vacía -> los 9 pasos, horarios con aplica=false', () => {
+  const pasos = calcularPasos(DATOS_VACIOS, { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] });
+  assert.equal(pasos.length, 9);
+  for (const p of pasos) {
+    if (p.clave === 'horarios') {
+      assert.equal(p.aplica, false);
+    } else {
+      assert.equal(p.aplica, true);
+    }
+    assert.equal(p.hecho, false);
+    assert.equal(p.marcadoManual, false);
+  }
+});
+
+test('calcularPasos: trabajoSolo=true -> equipo hecho=true automáticamente, horarios no aplica', () => {
+  const pasos = calcularPasos(DATOS_VACIOS, {
+    ...ONBOARDING_PREFERENCIAS_DEFAULT,
+    trabajoSolo: true,
+    pasosMarcados: [],
+  });
+  const equipo = pasos.find((p) => p.clave === 'equipo')!;
+  const horarios = pasos.find((p) => p.clave === 'horarios')!;
+  assert.equal(equipo.hecho, true);
+  assert.equal(equipo.marcadoManual, false); // hecho por trabajoSolo, no por marcado manual
+  assert.equal(horarios.aplica, false);
+});
+
+test('calcularPasos: hay empleado real -> horarios sí aplica', () => {
+  const pasos = calcularPasos(
+    { ...DATOS_VACIOS, hayEmpleadoReal: true },
+    { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] },
+  );
+  const horarios = pasos.find((p) => p.clave === 'horarios')!;
+  assert.equal(horarios.aplica, true);
+  assert.equal(horarios.hecho, false);
+});
+
+test('calcularPasos: itbis nunca se detecta automáticamente, solo por pasosMarcados', () => {
+  const pasos = calcularPasos(
+    { ...DATOS_VACIOS },
+    { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: ['itbis'] },
+  );
+  const itbis = pasos.find((p) => p.clave === 'itbis')!;
+  assert.equal(itbis.hecho, true);
+  assert.equal(itbis.marcadoManual, true);
+});
+
+test('calcularPasos: cada dato en true marca su paso correspondiente hecho', () => {
+  const pasos = calcularPasos(
+    {
+      hayDatosCompletos: true,
+      hayServicioActivo: true,
+      hayEmpleadoReal: true,
+      hayHorarioEmpleadoReal: true,
+      hayMetodoPagoNoEfectivo: true,
+      hayAperturaCaja: true,
+      hayCliente: true,
+      hayVentaOCita: true,
+    },
+    { ...ONBOARDING_PREFERENCIAS_DEFAULT, pasosMarcados: [] },
+  );
+  for (const p of pasos) {
+    if (p.clave === 'itbis') continue; // itbis es solo manual, se cubre arriba
+    assert.equal(p.hecho, true, `paso ${p.clave} debía quedar hecho`);
+  }
+});
+
+// ---------- calcularCompleta ----------
+
+test('calcularCompleta: ignora pasos con aplica=false', () => {
+  const pasos = calcularPasos(DATOS_VACIOS, {
+    ...ONBOARDING_PREFERENCIAS_DEFAULT,
+    trabajoSolo: true, // horarios no aplica
+    pasosMarcados: ['datos', 'servicios', 'metodosPago', 'itbis', 'caja', 'cliente', 'primerMovimiento'],
+  });
+  // equipo queda hecho por trabajoSolo, el resto (menos horarios, que no aplica) por marcado manual
+  assert.equal(calcularCompleta(pasos), true);
+});
+
+test('calcularCompleta: false si falta un paso que sí aplica', () => {
+  const pasos = calcularPasos(DATOS_VACIOS, {
+    ...ONBOARDING_PREFERENCIAS_DEFAULT,
+    trabajoSolo: true,
+    pasosMarcados: ['datos'],
+  });
+  assert.equal(calcularCompleta(pasos), false);
+});
+
+// ---------- calcularElegible ----------
+
+test('calcularElegible: empresa creada ANTES de la fecha de corte -> false', () => {
+  const desde = new Date('2026-11-26T00:00:00.000Z');
+  assert.equal(calcularElegible(new Date('2026-11-25T23:59:59.999Z'), desde), false);
+});
+
+test('calcularElegible: empresa creada JUSTO en la fecha de corte -> true', () => {
+  const desde = new Date('2026-11-26T00:00:00.000Z');
+  assert.equal(calcularElegible(new Date('2026-11-26T00:00:00.000Z'), desde), true);
+});
+
+test('calcularElegible: empresa creada DESPUÉS de la fecha de corte -> true', () => {
+  const desde = new Date('2026-11-26T00:00:00.000Z');
+  assert.equal(calcularElegible(new Date('2026-12-01T00:00:00.000Z'), desde), true);
+});
+
+// ---------- calcularMostrar ----------
+
+test('calcularMostrar: elegible, no cerrada -> true', () => {
+  assert.equal(calcularMostrar(true, false, false), true);
+});
+
+test('calcularMostrar: elegible pero cerrada -> false', () => {
+  assert.equal(calcularMostrar(true, false, true), false);
+});
+
+test('calcularMostrar: no elegible, sin mostrarSiempre -> false', () => {
+  assert.equal(calcularMostrar(false, false, false), false);
+});
+
+test('calcularMostrar: no elegible pero mostrarSiempre=true y no cerrada -> true', () => {
+  assert.equal(calcularMostrar(false, true, false), true);
+});
+
+test('calcularMostrar: no elegible, mostrarSiempre=true, pero cerrada -> false', () => {
+  assert.equal(calcularMostrar(false, true, true), false);
+});
