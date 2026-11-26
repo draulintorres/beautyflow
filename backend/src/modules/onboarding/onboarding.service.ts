@@ -96,6 +96,7 @@ export class OnboardingService {
    */
   async actualizarPreferencias(dto: PatchOnboardingPreferenciasDto) {
     const { usuarioId } = getCurrentUser();
+    const empresaId = getEmpresaId();
 
     return this.prisma.db.$transaction(async (tx) => {
       const usuario = await tx.usuario.findFirst({
@@ -107,10 +108,19 @@ export class OnboardingService {
       const actual = normalizarOnboarding(usuario.preferencias);
       const fusionado = fusionarOnboarding(actual, dto);
 
-      await tx.usuario.update({
-        where: { id: usuarioId },
+      // Defensa en profundidad: la extensión de `.db.*` ya fusiona
+      // `empresaId` en el `where` de cualquier `update`/`updateMany` sobre
+      // Usuario (TENANT_MODELS, ver prisma.service.ts) -- esto es
+      // estrictamente redundante hoy. Se deja explícito y con `updateMany`
+      // (en vez de `update`) para que, si esa extensión alguna vez cambia,
+      // una fuga cruzada entre empresas falle de forma silenciosa y clara
+      // (count=0 -> 404) en lugar de depender únicamente de un mecanismo
+      // global que vive en otro archivo.
+      const { count } = await tx.usuario.updateMany({
+        where: { id: usuarioId, empresaId },
         data: { preferencias: { onboarding: fusionado } },
       });
+      if (count !== 1) throw new NotFoundException('Usuario no encontrado');
 
       return { onboarding: fusionado };
     });
