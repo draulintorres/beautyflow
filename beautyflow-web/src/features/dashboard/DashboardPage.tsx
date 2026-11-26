@@ -9,6 +9,7 @@ import { LineChart } from '../../components/LineChart';
 import { Donut } from '../../components/Donut';
 import type { DonutSegment } from '../../components/Donut';
 import { DashboardMobile } from './DashboardMobile';
+import { PrimerosPasosCard } from '../onboarding/PrimerosPasosCard';
 import styles from './DashboardPage.module.css';
 
 /* ─── tipos de respuesta ─── */
@@ -202,6 +203,8 @@ export function DashboardPage() {
         <h2>¡Bienvenido, {user?.nombre?.split(' ')[0]}! 👋</h2>
         <p>{sucSelNombre ? `Resumen de ${sucSelNombre}` : 'Resumen general de tu negocio'}</p>
       </div>
+
+      <PrimerosPasosCard />
 
       {/* ─── Selector de sucursal (solo OWNER) — controla TODO el Dashboard ─── */}
       {mostrarTabSucursales && (

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth';
 import { formatMoney, initiales } from '../../lib/format';
+import { PrimerosPasosCard } from '../onboarding/PrimerosPasosCard';
 import styles from './DashboardMobile.module.css';
 
 interface Kpis {
@@ -145,6 +146,8 @@ export function DashboardMobile({ kpis, rankings, serviciosMasVendidos, sucursal
         </div>
         <div className={styles.fechaChip}>{fechaHoy}</div>
       </div>
+
+      <PrimerosPasosCard />
 
       {/* ─── Selector de sucursal (solo OWNER) — controla TODO el Dashboard ─── */}
       {mostrarTabSucursales && (
