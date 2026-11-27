@@ -82,7 +82,7 @@ function AbrirCajaModal({ cajas, onClose }: { cajas: Caja[]; onClose: () => void
       <div className={styles.modal} onClick={e => e.stopPropagation()}>
         <h3>Abrir caja</h3>
         {cajas.length === 0 ? (
-          <p className={styles.errMsg}>No hay ninguna caja registrada para esta empresa. Créala primero en Sucursales/Ajustes.</p>
+          <p className={styles.errMsg}>Esta empresa todavía no tiene una caja configurada. Contacta a soporte.</p>
         ) : (
           <>
             {cajas.length > 1 && (
