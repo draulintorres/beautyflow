@@ -228,11 +228,22 @@ export class SuperAdminService {
       });
 
       // Sucursal principal
-      await tx.sucursal.create({
+      const sucursalPrincipal = await tx.sucursal.create({
         data: {
           empresaId: empresa.id,
           nombre: 'Principal',
           esPrincipal: true,
+        },
+      });
+
+      // Caja principal — sin esto, una empresa nueva no tiene ninguna fila
+      // en `Caja` y el POS no puede abrir caja hasta que alguien la cree a
+      // mano por el endpoint (que ninguna pantalla del frontend llama).
+      await tx.caja.create({
+        data: {
+          empresaId: empresa.id,
+          sucursalId: sucursalPrincipal.id,
+          nombre: 'Caja principal',
         },
       });
 
