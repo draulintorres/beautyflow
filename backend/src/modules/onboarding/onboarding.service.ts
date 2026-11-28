@@ -21,17 +21,13 @@ export class OnboardingService {
     const empresaId = getEmpresaId();
     const { usuarioId } = getCurrentUser();
 
-    const [
-      empresa,
-      usuario,
-      hayServicioActivo,
-      hayEmpleadoReal,
-      hayMetodoPagoNoEfectivo,
-      hayAperturaCaja,
-      hayCliente,
-      hayVenta,
-      hayCita,
-    ] = await Promise.all([
+    // empresa.createdAt (elegible) y usuario.preferencias (mostrarSiempre/
+    // cerrado) ya alcanzan para saber si hay que mostrar la tarjeta -- si
+    // no, no tiene sentido pagar los 7 conteos de abajo (ningún consumidor
+    // del frontend lee `pasos`/`completa` cuando `mostrar` es false:
+    // PrimerosPasosCard corta con `if (... || !data.mostrar) return null;`
+    // ANTES de tocarlos).
+    const [empresa, usuario] = await Promise.all([
       // Empresa NO está en TENANT_MODELS (es el propio tenant) -- se
       // resuelve por el id del contexto, mismo patrón que
       // empresa.service.ts#findOwn.
@@ -48,6 +44,27 @@ export class OnboardingService {
         where: { id: usuarioId },
         select: { preferencias: true },
       }),
+    ]);
+
+    if (!empresa) throw new NotFoundException('Empresa no encontrada');
+
+    const prefs = normalizarOnboarding(usuario?.preferencias);
+    const elegible = calcularElegible(empresa.createdAt, getOnboardingDesde());
+    const mostrar = calcularMostrar(elegible, prefs.mostrarSiempre, prefs.cerrado);
+
+    if (!mostrar) {
+      return { elegible, mostrar: false, cerrado: prefs.cerrado, completa: false, pasos: [] };
+    }
+
+    const [
+      hayServicioActivo,
+      hayEmpleadoReal,
+      hayMetodoPagoNoEfectivo,
+      hayAperturaCaja,
+      hayCliente,
+      hayVenta,
+      hayCita,
+    ] = await Promise.all([
       this.prisma.db.servicio.count({ where: { activo: true } }),
       this.prisma.db.empleado.count({ where: { activo: true, esCuentaDueno: false } }),
       this.prisma.db.metodoPago.count({ where: { activo: true, esEfectivo: false } }),
@@ -56,10 +73,6 @@ export class OnboardingService {
       this.prisma.db.venta.count(),
       this.prisma.db.cita.count(),
     ]);
-
-    if (!empresa) throw new NotFoundException('Empresa no encontrada');
-
-    const prefs = normalizarOnboarding(usuario?.preferencias);
 
     // horarios es SOLO manual desde FASE 1b (ver onboarding.util.ts): ya no
     // se consulta EmpleadoHorario acá. POST /empleados crea 7 horarios
@@ -79,8 +92,6 @@ export class OnboardingService {
       prefs,
     );
 
-    const elegible = calcularElegible(empresa.createdAt, getOnboardingDesde());
-    const mostrar = calcularMostrar(elegible, prefs.mostrarSiempre, prefs.cerrado);
     const completa = calcularCompleta(pasos);
 
     return { elegible, mostrar, cerrado: prefs.cerrado, completa, pasos };
