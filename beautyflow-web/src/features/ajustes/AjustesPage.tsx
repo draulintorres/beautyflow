@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -55,17 +55,7 @@ export function AjustesPage() {
   const authUser = useAuthStore((s) => s.user);
   const esOwner = authUser?.rol === 'OWNER';
 
-  // Deep-link desde la guía de primeros pasos (ej. "/ajustes#impuestos"):
-  // no hay enrutador de scroll-a-ancla en el proyecto, así que se hace a
-  // mano al montar. Si la sección referenciada no existe todavía en el DOM
-  // (ej. "#impuestos"/"#metodos-pago" para un ADMIN, que no las ve) no pasa
-  // nada -- simplemente no hace scroll.
-  useEffect(() => {
-    if (!window.location.hash) return;
-    const id = window.location.hash.slice(1);
-    const el = document.getElementById(id);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+  const scrollHechoRef = useRef(false);
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
@@ -124,6 +114,21 @@ export function AjustesPage() {
     queryKey: ['empresa-info'],
     queryFn: () => api.get('/empresa').then((r) => r.data),
   });
+
+  // Deep-link desde la guía de primeros pasos (ej. "/ajustes#impuestos"):
+  // no hay enrutador de scroll-a-ancla en el proyecto, así que se hace a
+  // mano, una sola vez, cuando `empresa` ya cargó (antes de eso la página
+  // muestra el spinner y los ids todavía no existen en el DOM). Si la
+  // sección referenciada no existe (ej. "#impuestos"/"#metodos-pago" para
+  // un ADMIN, que no las ve) no pasa nada -- simplemente no hace scroll.
+  useEffect(() => {
+    if (!empresa || scrollHechoRef.current) return;
+    if (!window.location.hash) return;
+    scrollHechoRef.current = true;
+    const id = window.location.hash.slice(1);
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [empresa]);
 
   const [form, setForm] = useState({
     nombre: '', rnc: '', telefono: '', direccion: '', horaRecordatorio: '07:00',
