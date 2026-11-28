@@ -56,7 +56,7 @@ const PASOS_INFO: Record<OnboardingPasoClave, PasoInfo> = {
   },
   itbis: {
     titulo: 'Revisa si cobras ITBIS',
-    descripcion: 'Viene apagado. Actívalo en Ajustes solo si tu negocio lo cobra.',
+    descripcion: 'Si eres contribuyente ante la DGII, actívalo en Ajustes.',
     ruta: '/ajustes#impuestos',
     ctaTexto: 'Ir a Ajustes',
   },
