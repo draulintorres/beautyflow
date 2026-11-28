@@ -130,3 +130,11 @@
   .filaAcciones { gap: var(--sp-2); }
   .btnPrincipal, .btnSecundario { flex: 1 1 auto; text-align: center; }
 }
+
+/* ─── pantallas muy estrechas: cada fila se apila -- texto arriba (ancho
+   completo) y los botones debajo, en su propia fila que ya puede partirse
+   en varias líneas (.filaAcciones ya tiene flex-wrap) ─── */
+@media (max-width: 480px) {
+  .fila { flex-wrap: wrap; }
+  .filaAcciones { flex: 1 1 100%; }
+}
