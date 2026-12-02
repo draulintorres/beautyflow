@@ -18,6 +18,17 @@
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
   padding: 18px 20px;
 }
+
+/* El scroll-to-anchor (ver PrimerosPasosCard) salta a #datos-negocio,
+   #impuestos o #metodos-pago -- en escritorio la Topbar es sticky y tapa
+   los primeros 62px (--topbar-h, ver tokens.css) de la tarjeta destino. En
+   móvil la Topbar se oculta (Topbar.module.css, max-width:768px), así que
+   ahí no debe haber margen. */
+@media (min-width: 769px) {
+  .card[id] {
+    scroll-margin-top: var(--topbar-h);
+  }
+}
 .cardTitle { font-size: 16px; font-weight: 600; margin-bottom: 14px; }
 
 /* ── Formulario ── */
