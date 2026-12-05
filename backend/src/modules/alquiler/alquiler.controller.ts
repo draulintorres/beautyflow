@@ -7,15 +7,11 @@ import {
   Body,
   Query,
   ParseUUIDPipe,
-  ForbiddenException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { AlquilerService } from './alquiler.service';
-import { RentaAlquilerService } from './renta-alquiler.service';
 import {
   UpsertAlquilerConfigDto,
   RegistrarAbonoAlquilerDto,
-  CrearDeudaPruebaDto,
 } from './dto/alquiler.dto';
 import { Roles } from '../../core/auth/decorators/auth.decorators';
 import { EstadoDeudaAlquiler } from '@prisma/client';
@@ -25,15 +21,15 @@ import { EstadoDeudaAlquiler } from '@prisma/client';
  * estructura de la cuenta por cobrar (sin generación automática todavía).
  * Todo el módulo es OWNER/ADMIN — es el dueño quien configura la renta de
  * sus inquilinos y quien ve/cobra lo que le deben, no el propio inquilino.
+ *
+ * Las rutas dev/* (crear deuda de prueba, disparar el barrido de renta a
+ * mano) viven aparte en AlquilerDevController -- ver ese archivo y
+ * alquiler.module.ts, que solo lo registra si esEntornoDev() es true.
  */
 @Controller('alquiler')
 @Roles('OWNER', 'ADMIN')
 export class AlquilerController {
-  constructor(
-    private readonly alquiler: AlquilerService,
-    private readonly rentaAlquiler: RentaAlquilerService,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly alquiler: AlquilerService) {}
 
   @Get('config/:empleadoId')
   getConfig(@Param('empleadoId', ParseUUIDPipe) empleadoId: string) {
@@ -84,28 +80,5 @@ export class AlquilerController {
     @Body() dto: RegistrarAbonoAlquilerDto,
   ) {
     return this.alquiler.registrarAbonoGeneral(empleadoId, dto);
-  }
-
-  // ---------- dev: crear una deuda de prueba sin depender de Pieza 2 ----------
-  @Post('dev/deuda-prueba')
-  crearDeudaPrueba(@Body() dto: CrearDeudaPruebaDto) {
-    if (this.config.get('NODE_ENV') === 'production') {
-      throw new ForbiddenException('No disponible en producción');
-    }
-    return this.alquiler.crearDeudaPrueba(dto);
-  }
-
-  /**
-   * Dev/temporal (Pieza 2c): dispara el barrido de renta bajo demanda, sin
-   * esperar al lunes/día 1. `forzar=true` además ignora el anti-duplicado
-   * (permite regenerar aunque ya exista una deuda del mismo período) — solo
-   * para pruebas.
-   */
-  @Post('dev/generar-renta')
-  generarRentaDev(@Query('forzar') forzar?: string) {
-    if (this.config.get('NODE_ENV') === 'production') {
-      throw new ForbiddenException('No disponible en producción');
-    }
-    return this.rentaAlquiler.ejecutarManual(forzar === 'true');
   }
 }
