@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth';
@@ -6,7 +6,7 @@ import { rutaInicial } from '../../lib/modulos';
 import { dispositivoConHuella, loginConHuella, soportaWebAuthn } from '../../lib/webauthn';
 import { guardarLoginRecordado, leerLoginRecordado, olvidarLoginRecordado } from '../../lib/loginRecordado';
 import { linkWhatsAppSoporte } from '../../lib/soporte';
-import estixaMark from '../../assets/estixa-mark.png';
+import { EstixaWordmark } from '../../components/EstixaWordmark';
 import styles from './LoginPage.module.css';
 
 const APP_VERSION = '1.0.0';
@@ -45,6 +45,30 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [loadingHuella, setLoadingHuella] = useState(false);
   const [error, setError] = useState('');
+  // errorShake se activa/desactiva (en vez de solo activarse) para forzar
+  // un reflow entre errores consecutivos y que la animación de temblor se
+  // vuelva a disparar aunque el mensaje de error sea idéntico al anterior
+  // (React no reinicia una animación CSS si la clase no cambia de valor).
+  const [errorShake, setErrorShake] = useState(false);
+  const shakeTimeoutRef = useRef<number | null>(null);
+  // true mientras el componente sigue montado -- handleSubmit llama setState
+  // después de un await (el de /auth/me dentro de finalizarLogin, o el
+  // catch), y si el usuario navegó fuera de /login por otra vía en ese
+  // lapso, estas llamadas deben ser no-ops en vez de actualizar un
+  // componente ya desmontado.
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    // En StrictMode (desarrollo), React monta, desmonta y vuelve a montar
+    // este efecto una vez como diagnóstico -- sin este `= true` al inicio,
+    // la limpieza de la primera pasada dejaría mountedRef.current en false
+    // para siempre, aunque el componente siga realmente montado.
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (shakeTimeoutRef.current !== null) window.clearTimeout(shakeTimeoutRef.current);
+    };
+  }, []);
 
   const dispositivo = dispositivoConHuella();
   const mostrarBotonHuella = !!dispositivo && soportaWebAuthn();
@@ -60,9 +84,19 @@ export function LoginPage() {
   // para contraseña (se pierde al cerrar pestaña/app), 'local' para huella
   // (persiste hasta 7 días) — ver store/auth.ts.
   async function finalizarLogin(loginData: LoginResultado, persist: 'session' | 'local') {
-    const { data: meData } = await api.get('/auth/me', {
-      headers: { Authorization: `Bearer ${loginData.accessToken}` },
-    });
+    const { data: meData } = await api.get('/auth/me', { headers: { Authorization: `Bearer ${loginData.accessToken}` } });
+    // Bandera para que AppLayout anime su entrada y muestre el splash de
+    // logo UNA sola vez (ver AppLayout.tsx/LoginSplash.tsx, mismo nombre de
+    // clave 'estixa-recien-login') -- va justo antes de setSession/navigate
+    // para que esté presente apenas AppLayout monte. sessionStorage puede
+    // fallar (modo privado, cuota llena, bloqueado por política) o no estar
+    // disponible: si falla, simplemente no hay animación de entrada, el
+    // login sigue igual.
+    try {
+      sessionStorage.setItem('estixa-recien-login', String(Date.now()));
+    } catch {
+      /* noop */
+    }
     setSession({
       accessToken: loginData.accessToken,
       refreshToken: loginData.refreshToken,
@@ -80,7 +114,7 @@ export function LoginPage() {
 
     if (!response) {
       // Error de red: CORS, servidor caído, etc.
-      setError(`Error de red: ${axiosErr?.message ?? 'No se pudo conectar al servidor'}. Asegúrate que el backend esté corriendo en el puerto 3000.`);
+      setError('No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.');
     } else {
       const msg = response.data?.message;
       setError(
@@ -107,11 +141,29 @@ export function LoginPage() {
       } else {
         olvidarLoginRecordado();
       }
+
+      // No hay ningún guard en /login que redirija por su cuenta (ver
+      // App.tsx y ProtectedRoute) -- el único salto de pantalla tras un
+      // login correcto es el navigate() de finalizarLogin. El botón se
+      // queda en loading/disabled (NO se llama setLoading(false) aquí)
+      // hasta que /auth/me resuelva o falle -- no se puede volver a pulsar
+      // mientras tanto. Si /auth/me falla, cae al catch de abajo.
       await finalizarLogin(loginData, 'session');
     } catch (err: unknown) {
-      mostrarErrorLogin(err);
-    } finally {
+      if (!mountedRef.current) return;
       setLoading(false);
+      setErrorShake(false);
+      if (shakeTimeoutRef.current !== null) window.clearTimeout(shakeTimeoutRef.current);
+      // Reflow entre el "apagado" y el "encendido" de la clase para que el
+      // temblor se re-dispare aunque dos errores consecutivos sean iguales.
+      requestAnimationFrame(() => {
+        if (!mountedRef.current) return;
+        setErrorShake(true);
+        shakeTimeoutRef.current = window.setTimeout(() => {
+          if (mountedRef.current) setErrorShake(false);
+        }, 400);
+      });
+      mostrarErrorLogin(err);
     }
   }
 
@@ -154,9 +206,7 @@ export function LoginPage() {
           <div className={styles.neon}>Nail Bar</div>
 
           <div className={styles.artCenter}>
-            <img src={estixaMark} alt="" className={styles.logoMark} />
-
-            <div className={styles.logoWord}>Estixa</div>
+            <EstixaWordmark markClassName={styles.logoMark} wordClassName={styles.logoWord} />
             <div className={styles.bizName}>Estixa Business</div>
             <p className={styles.bizSub}>Gestión profesional para salones y barberías</p>
             <p className={styles.tagline}>
@@ -205,7 +255,7 @@ export function LoginPage() {
         </div>
 
         {/* ============ FORMULARIO ============ */}
-        <div className={styles.panel}>
+        <div className={`${styles.panel} ${errorShake ? styles.panelShake : ''}`}>
           <div className={styles.panelTop}>
             <button type="button" className={styles.langBtn}>🌐 Español ▾</button>
           </div>
@@ -216,7 +266,7 @@ export function LoginPage() {
           </div>
 
           {mostrarBotonHuella && (
-            <div className={styles.huellaBlock}>
+            <div className={styles.huellaBlock} style={{ animationDelay: '0.1s' }}>
               <button
                 type="button"
                 className={styles.btnHuella}
@@ -244,7 +294,7 @@ export function LoginPage() {
               /* Empresa + correo ya recordados: se muestran como texto,
                  no como campos — "Cambiar" trae de vuelta el formulario
                  completo y editable. */
-              <div className={styles.recordadoBar}>
+              <div className={styles.recordadoBar} style={{ animationDelay: '0.15s' }}>
                 <svg className={styles.recordadoIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                   <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" />
                 </svg>
@@ -263,7 +313,7 @@ export function LoginPage() {
             ) : (
               <>
                 {/* Empresa slug */}
-                <div className={styles.field}>
+                <div className={styles.field} style={{ animationDelay: '0.15s' }}>
                   <label htmlFor="empresaSlug">Empresa</label>
                   <div className={styles.inputWrap}>
                     <svg className={styles.inputIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -283,7 +333,7 @@ export function LoginPage() {
                 </div>
 
                 {/* Email */}
-                <div className={styles.field}>
+                <div className={styles.field} style={{ animationDelay: '0.2s' }}>
                   <label htmlFor="email">Correo electrónico</label>
                   <div className={styles.inputWrap}>
                     <svg className={styles.inputIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -304,7 +354,7 @@ export function LoginPage() {
             )}
 
             {/* Contraseña */}
-            <div className={styles.field}>
+            <div className={styles.field} style={{ animationDelay: modoColapsado ? '0.2s' : '0.25s' }}>
               <label htmlFor="password">Contraseña</label>
               <div className={styles.inputWrap}>
                 <svg className={styles.inputIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

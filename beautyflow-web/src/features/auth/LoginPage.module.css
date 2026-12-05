@@ -37,6 +37,7 @@
 }
 
 .tile {
+  background-color: var(--surface);
   background-size: cover;
   background-position: center;
   filter: brightness(0.62) saturate(1.05);
@@ -56,6 +57,21 @@
   background:
     radial-gradient(120% 80% at 50% 42%, rgba(0, 0, 0, 0.15), rgba(8, 7, 5, 0.82) 78%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 25%, transparent 70%, rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+/* Luz ambiental dorada (LOGIN-2) -- estática por defecto; en escritorio y
+   sin prefers-reduced-motion gana una oscilación muy lenta (ver media query
+   al final del archivo). z-index:1 la deja por encima de las fotos y de su
+   viñeta oscura (.art::after, z-index:auto) pero por debajo de insignias y
+   texto (z-index:3/4). */
+.art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(60% 50% at 70% 20%, rgba(201, 162, 75, 0.16), transparent 70%);
+  opacity: 0.18;
   pointer-events: none;
 }
 
@@ -152,6 +168,7 @@
   color: #eee;
   max-width: 320px;
   line-height: 1.32;
+  margin-top: 10px;
 }
 .tagline b {
   color: var(--gold);
@@ -208,11 +225,15 @@
 .wave {
   position: absolute;
   bottom: 0;
-  left: 0;
-  right: 0;
+  /* Más ancho que el contenedor (35px de margen a cada lado) -- waveSlide la
+     desplaza hasta -30px en escritorio; con 35px de sobra en cada extremo,
+     el borde derecho/izquierdo del SVG nunca queda corto del borde del
+     contenedor en ningún punto del recorrido (ver cálculo en el bloque de
+     animaciones). */
+  left: -35px;
   z-index: 3;
   opacity: 0.9;
-  width: 100%;
+  width: calc(100% + 70px);
 }
 
 /* ============ FORMULARIO ============ */
@@ -223,6 +244,20 @@
   flex-direction: column;
   position: relative;
   overflow-y: auto;
+}
+
+/* Brillo rojo de error: pseudo-elemento propio (primer hijo en orden de
+   pintado), invisible por defecto -- .panelShake lo activa junto con el
+   temblor (ver JSX: errorShake controla ambas clases a la vez). La
+   animación en sí vive en el bloque de prefers-reduced-motion al final del
+   archivo. */
+.panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 100%, rgba(216, 80, 58, 0.18), transparent 70%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .panelTop {
@@ -302,7 +337,7 @@
   color: var(--text);
   font-size: 14px;
   font-family: var(--font-body);
-  transition: border-color 0.18s;
+  transition: border-color 0.18s, box-shadow 0.2s;
 }
 .inputWrap input::placeholder {
   color: var(--muted-faint);
@@ -310,6 +345,7 @@
 .inputWrap input:focus {
   outline: none;
   border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201, 162, 75, 0.22);
 }
 
 .eyeBtn {
@@ -737,4 +773,192 @@
     justify-content: center;
     flex-wrap: wrap;
   }
+}
+
+/* ── Móvil angosto (<= 390px, cubre 320/360/390): a esos anchos "Estixa
+   Business", "Gestión profesional..." y la fila de íconos quedaban
+   encimados dentro de los 165px fijos del hero -- se sube un poco el alto
+   del hero y se compactan tipografía/gaps para que todo quepa sin solapar
+   ni ocultar el logo. ── */
+@media (max-width: 390px) {
+  .shell {
+    grid-template-rows: 150px 1fr;
+  }
+  .art {
+    height: 150px;
+  }
+  .artCenter {
+    padding: 6px 10px 4px;
+  }
+  .logoMark {
+    width: 18px;
+    height: 18px;
+    margin-bottom: 0;
+  }
+  .logoWord {
+    font-size: 17px;
+  }
+  .bizName {
+    font-size: 10.5px;
+    margin-top: 2px;
+  }
+  .bizSub {
+    font-size: 8px;
+    margin-top: 1px;
+  }
+  .verticals {
+    gap: 7px;
+    margin-top: 8px;
+    padding: 0 8px;
+  }
+  .vert {
+    width: 34px;
+    font-size: 7.5px;
+  }
+  .vertIcon,
+  .vertIcon svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   ANIMACIONES DE ENTRADA / ESTADO (LOGIN-2, 2026-12-03)
+
+   Primer uso de prefers-reduced-motion en el proyecto. Patrón: TODA regla
+   de animación, incluidos los estados iniciales con opacity:0 que usa la
+   entrada por fundido, vive dentro de
+   @media (prefers-reduced-motion: no-preference). Así, si el sistema pide
+   reducir el movimiento, ninguna regla de este bloque se aplica y cada
+   elemento queda en su estado final normal (definido más arriba en este
+   archivo, sin tocar) -- visible de inmediato, sin parpadeo ni contenido
+   oculto a mitad de una animación que nunca llega a correr.
+   ════════════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: no-preference) {
+
+  /* Entrada de la tarjeta completa. animation-fill-mode: backwards (no
+     forwards): durante animation-delay el elemento ya toma el estilo del
+     keyframe "from" (oculto), y al terminar la animación deja de aplicarse
+     del todo, revirtiendo al estilo normal de la hoja de estilos -- que acá
+     es simplemente "sin regla" = opacity:1 / transform:none por defecto del
+     navegador. Con esto no hace falta un opacity:0 base (ya lo da el fill
+     backwards durante el delay) ni dejar un transform:translateY(0) residual
+     para siempre (que con forwards crearía un contexto de apilamiento
+     permanente en .shell sin necesidad). will-change tampoco: no hay forma
+     de limitarlo en CSS puro a "solo mientras esta animación corre" -- se
+     quita en vez de dejarlo permanente. */
+  .shell {
+    animation: shellIn 0.8s ease-out backwards;
+  }
+  @keyframes shellIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Entrada de título/campos del formulario (fundido + subida leve) --
+     cada elemento trae su propio animation-delay (inline en .field/
+     .recordadoBar/.huellaBlock, o fijo aquí para .welcome, que no se
+     repite) para el efecto escalonado. Total bajo 0.7s. Mismo patrón
+     backwards que .shell -- ver comentario arriba. */
+  .welcome,
+  .huellaBlock,
+  .recordadoBar,
+  .field {
+    animation: formIn 0.4s ease-out backwards;
+  }
+  .welcome {
+    animation-delay: 0.05s;
+  }
+  @keyframes formIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Destello único del logo, después de que la entrada ya terminó */
+  .logoMark,
+  .logoWord {
+    animation: logoFlash 0.9s ease-in-out 1;
+    animation-delay: 1s;
+  }
+  @keyframes logoFlash {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.35; }
+  }
+
+  /* Temblor + brillo rojo de error -- activados juntos por .panelShake
+     (ver JSX: errorShake). El brillo vive en .panel::before. */
+  .panelShake {
+    animation: shake 0.4s ease-in-out;
+  }
+  .panelShake::before {
+    opacity: 1;
+    animation: errorGlow 0.5s ease-out forwards;
+  }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-4px); }
+    40%, 60% { transform: translateX(4px); }
+  }
+  @keyframes errorGlow {
+    0%   { opacity: 0; }
+    30%  { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* Fundido simple reutilizado por: tiles del collage en escritorio (cada
+     uno por separado) y, en móvil, el collage completo + los íconos de
+     rubro (ver media queries por ancho más abajo). */
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+}
+
+/* Collage escalonado (solo escritorio: en móvil el collage entra con un
+   único fundido, ver más abajo) */
+@media (prefers-reduced-motion: no-preference) and (min-width: 769px) {
+  .tile {
+    animation: fadeIn 0.6s ease-out backwards;
+  }
+  .t1 { animation-delay: 0.08s; }
+  .t2 { animation-delay: 0.16s; }
+  .t3 { animation-delay: 0.24s; }
+  .t4 { animation-delay: 0.32s; }
+  .t5 { animation-delay: 0.40s; }
+  .t6 { animation-delay: 0.48s; }
+
+  /* Luz ambiental y onda: únicas animaciones infinite, muy sutiles,
+     solo en escritorio */
+  .art::before {
+    animation: ambientGlow 6s ease-in-out infinite;
+  }
+  @keyframes ambientGlow {
+    0%, 100% { opacity: 0.12; }
+    50%      { opacity: 0.28; }
+  }
+  .wave {
+    animation: waveSlide 14s ease-in-out infinite alternate;
+  }
+  @keyframes waveSlide {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-30px); }
+  }
+}
+
+/* Móvil: collage con un solo fundido (sin revelado por tile) + escalonado
+   muy leve de los íconos de rubro. Sin luz ambiental ni onda animada. */
+@media (prefers-reduced-motion: no-preference) and (max-width: 768px) {
+  .collage {
+    animation: fadeIn 0.5s ease-out backwards;
+  }
+  .vert {
+    animation: fadeIn 0.4s ease-out backwards;
+  }
+  .vert:nth-child(1) { animation-delay: 0.05s; }
+  .vert:nth-child(2) { animation-delay: 0.1s; }
+  .vert:nth-child(3) { animation-delay: 0.15s; }
+  .vert:nth-child(4) { animation-delay: 0.2s; }
+  .vert:nth-child(5) { animation-delay: 0.25s; }
+  .vert:nth-child(6) { animation-delay: 0.3s; }
 }

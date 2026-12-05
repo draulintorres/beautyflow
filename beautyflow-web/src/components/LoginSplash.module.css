@@ -1,0 +1,162 @@
+/* ════════════════════════════════════════════════════════════════════════
+   SPLASH DE LOGO AL ENTRAR (LOGIN-6C 2026-12-05, tiempos/tamaño LOGIN-7
+   2026-12-05: la primera versión duraba ~1.1s y el usuario la vio pasar
+   demasiado rápido para registrarla -- se estiró a ~1.9s y se agrandó en
+   móvil).
+
+   Fondo FIJO oscuro (no var(--bg)): el splash continúa visualmente el
+   login, que siempre es oscuro, sin importar el tema del panel que hay
+   detrás (claro u oscuro) -- así se evita un parpadeo de color a mitad de
+   la propia animación del overlay.
+
+   pointer-events: auto a propósito -- el overlay intercepta clics mientras
+   está en pantalla (decisión explícita) Y ese mismo bloqueo es lo que
+   recibe el toque de "saltar" (ver onClick en LoginSplash.tsx). Lo que
+   garantiza que nunca bloquee la app "para siempre" es que LoginSplash.tsx
+   lo retira del DOM por completo (onAnimationEnd + temporizador de
+   seguridad), no pointer-events.
+   ════════════════════════════════════════════════════════════════════════ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000; /* por debajo del banner de actualización (9999, ver UpdatePrompt.module.css) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(55% 50% at 50% 40%, rgba(201, 162, 75, 0.16), transparent 70%),
+    #0a0a0b;
+  pointer-events: auto;
+  opacity: 1;
+  cursor: pointer;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mark {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 6px;
+}
+
+.word {
+  font-size: 52px;
+  letter-spacing: 1px;
+}
+
+/* Móvil (LOGIN-7): el usuario vio la marca/palabra del tamaño de escritorio
+   reducidas a la mitad (56px/32px) y las sintió diminutas en una pantalla
+   de ~390px de ancho -- el splash es a pantalla completa, no vive dentro
+   de una tarjeta estrecha como el logo de LoginPage, así que no hace falta
+   encogerlo tanto. Breakpoint subido de 480px a 768px (pedido explícito) y
+   valores más del doble de los anteriores. */
+@media (max-width: 768px) {
+  .mark {
+    width: 128px;
+    height: 128px;
+  }
+  .word {
+    font-size: 68px;
+  }
+}
+
+/* Brillo dorado que cruza la palabra una vez -- el gradiente en sí es
+   estático (no se anima background-position); lo que se mueve es el
+   elemento completo vía transform, y se desvanece con opacity, para
+   cumplir "solo opacity/transform" igual que el resto de animaciones del
+   login. Pico central cerca de --gold (#C9A24B) casi opaco (LOGIN-7: la
+   versión anterior usaba una crema pálida a 0.55 de opacidad que leía como
+   plateada/gris sobre el fondo oscuro, no como dorada). */
+.sweep {
+  position: absolute;
+  inset: -16px -50% -16px -50%;
+  background: linear-gradient(
+    100deg,
+    transparent 38%,
+    rgba(228, 203, 138, 0.45) 46%,
+    rgba(201, 162, 75, 0.9) 50%,
+    rgba(228, 203, 138, 0.45) 54%,
+    transparent 62%
+  );
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Sin reduced-motion no hay overlay en absoluto: LoginSplash.tsx ya evita
+   montarlo (comprobación con matchMedia en JS). Estas reglas son la
+   segunda guarda (cinturón y tirantes, mismo patrón que LoginPage/
+   AppLayout): si por lo que sea este componente llegara a renderizar con
+   reduced-motion activo, ninguna animación corre aquí dentro -- el único
+   caso en que eso podría pasar queda igualmente cubierto por el
+   temporizador de seguridad de LoginSplash.tsx, que lo desmonta pasados
+   SAFETY_TIMEOUT_MS de todos modos.
+
+   Línea de tiempo (LOGIN-7, ~1.9s total, t relativo al aterrizaje):
+     0.00-0.45s  marca: fundido + acercamiento (0.92->1)
+     0.25-0.75s  palabra: sube y aparece
+     0.70-1.30s  brillo dorado cruzando
+     (logo completo visible 0.75s-1.40s)
+     1.40-1.85s  overlay: fundido de salida -- el panel (.shellEnter en
+                 AppLayout.module.css) arranca su propia entrada en el
+                 mismo instante, vía la misma --shell-enter-delay. */
+@media (prefers-reduced-motion: no-preference) {
+  /* --shell-enter-delay vive en AppLayout.module.css, en .shellEnter --
+     este overlay es su hijo directo (ver AppLayout.tsx) y hereda el mismo
+     valor, así el fundido de salida del splash y la entrada del panel
+     arrancan exactamente en el mismo instante sin repetir el número en dos
+     archivos. El fallback (1.40s) solo aplica si por algún motivo se
+     renderizara fuera de .shellEnter. */
+  .overlay {
+    animation: splashFadeOut 0.45s ease-in forwards;
+    animation-delay: var(--shell-enter-delay, 1.4s);
+  }
+  @keyframes splashFadeOut {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+  }
+
+  .mark {
+    animation: splashMarkIn 0.45s ease-out backwards;
+  }
+  @keyframes splashMarkIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .word {
+    animation: splashWordIn 0.5s ease-out 0.25s backwards;
+  }
+  @keyframes splashWordIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .sweep {
+    animation: splashSweep 0.6s ease-in-out 0.7s backwards;
+  }
+  @keyframes splashSweep {
+    from { opacity: 0; transform: translateX(-60%); }
+    50%  { opacity: 1; }
+    to   { opacity: 0; transform: translateX(60%); }
+  }
+
+  /* Tocar/clicar el overlay lo cierra con un fundido corto propio, en vez
+     de esperar a que llegue su animation-delay normal (1.40s) -- la
+     especificidad de dos clases (.overlay.overlaySkip) le gana a la regla
+     de arriba sin necesitar !important. Empieza siempre desde opacity:1
+     porque en los dos casos de prueba pedidos (toque a 300ms/900ms) el
+     fundido largo normal todavía no ha arrancado (delay 1.40s). */
+  .overlay.overlaySkip {
+    animation: splashSkip 0.25s ease-in forwards;
+    animation-delay: 0s;
+  }
+  @keyframes splashSkip {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+  }
+}

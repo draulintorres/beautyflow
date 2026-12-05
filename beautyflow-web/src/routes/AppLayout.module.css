@@ -34,3 +34,58 @@
     overflow-y: visible;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   ENTRADA AL ATERRIZAR TRAS LOGIN (LOGIN-4C, 2026-12-04)
+
+   .shellEnter la agrega AppLayout.tsx SOLO la primera vez, leyendo la
+   bandera 'estixa-recien-login' de sessionStorage (ver ese archivo). Mismo
+   patrón que las animaciones de LoginPage: todo vive bajo
+   prefers-reduced-motion:no-preference, animation-fill-mode:backwards (sin
+   forwards, para no dejar ningún opacity/transform residual una vez
+   terminada) y sin will-change.
+
+   Sidebar (<aside>, hijo directo de .shell) y Topbar (<header>, hijo
+   directo de .main) se seleccionan por combinador de descendiente/hijo
+   directo desde .shellEnter, SIN tocar Sidebar.module.css ni
+   Topbar.module.css -- sus estilos propios no cambian en nada. Ambos
+   SOLO llevan opacity (fundido), nunca transform: Sidebar es fixed
+   (ver Sidebar.module.css) y Topbar es sticky (ver Topbar.module.css) --
+   poner un transform en .shellEnter (un ancestro común de ambos) los
+   convertiría en el "containing block" de cualquier descendiente
+   position:fixed suyo mientras dura la animación, además de mover a
+   Sidebar/Topbar de su lugar visualmente fijo. Por eso el transform
+   (translateY) se aplica únicamente a .content, que no es ancestro de
+   ninguno de los dos.
+   ════════════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: no-preference) {
+  /* Fuente única del retraso (LOGIN-6C, valor actualizado en LOGIN-7):
+     LoginSplash.module.css lo lee también -- el overlay es hijo directo de
+     .shellEnter (ver AppLayout.tsx) y hereda esta custom property, así su
+     fundido de salida arranca exactamente cuando el panel empieza a
+     revelarse, sin repetir el número en dos archivos. Subido de 0.75s a
+     1.40s para darle tiempo al splash de logo (marca+palabra+brillo) antes
+     de que el panel empiece a aparecer debajo. */
+  .shellEnter {
+    --shell-enter-delay: 1.4s;
+  }
+
+  .shellEnter > aside,
+  .shellEnter .main > header {
+    animation: shellFadeIn 0.45s ease-out backwards;
+    animation-delay: var(--shell-enter-delay);
+  }
+  @keyframes shellFadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  .shellEnter .content {
+    animation: shellContentIn 0.45s ease-out backwards;
+    animation-delay: var(--shell-enter-delay);
+  }
+  @keyframes shellContentIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+}

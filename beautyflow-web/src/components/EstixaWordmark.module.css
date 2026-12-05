@@ -1,0 +1,16 @@
+.mark {
+  display: block;
+}
+
+/* Degradado/peso compartidos por LoginPage y LoginSplash -- tamaño y
+   letter-spacing los decide cada consumidor por su propio className
+   (ver markClassName/wordClassName), para no acoplar este componente a
+   ningún layout concreto. */
+.word {
+  font-weight: var(--fw-semibold);
+  line-height: 0.9;
+  background: linear-gradient(180deg, #f4e4b8, var(--gold) 55%, var(--gold-deep));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
