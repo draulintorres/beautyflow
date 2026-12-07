@@ -43,12 +43,12 @@
   filter: brightness(0.62) saturate(1.05);
 }
 
-.t1 { background-image: url('https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=600&q=80'); }
-.t2 { background-image: url('https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?w=600&q=80'); }
-.t3 { background-image: url('https://images.unsplash.com/photo-1604654894610-df63bc536371?w=600&q=80'); }
-.t4 { background-image: url('https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=600&q=80'); }
-.t5 { background-image: url('https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=600&q=80'); }
-.t6 { background-image: url('https://images.unsplash.com/photo-1556228720-195a672e8a03?w=600&q=80'); }
+.t1 { background-image: url('../../assets/login/login-tile-1.webp'); }
+.t2 { background-image: url('../../assets/login/login-tile-2.webp'); }
+.t3 { background-image: url('../../assets/login/login-tile-3.webp'); }
+.t4 { background-image: url('../../assets/login/login-tile-4.webp'); }
+.t5 { background-image: url('../../assets/login/login-tile-5.webp'); }
+.t6 { background-image: url('../../assets/login/login-tile-6.webp'); }
 
 .art::after {
   content: '';
