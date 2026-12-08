@@ -78,8 +78,48 @@
 	# rutas de react-router que no existen como archivo físico.
 	handle {
 		root * /srv
-		try_files {path} /index.html
-		file_server
+
+		# "route" (y no las directivas sueltas) porque Caddy reordena las
+		# directivas dentro de "handle" según su orden por defecto, donde
+		# try_files corre ANTES que respond -- confirmado con `caddy
+		# adapt`: sin este "route", el 404 de abajo nunca se alcanzaría
+		# (try_files ya habría reescrito la ruta a /index.html, que
+		# siempre existe, antes de llegar al chequeo de 404). "route"
+		# preserva el orden tal como está escrito.
+		route {
+			# /assets/* con hash de Vite (dist/assets/*): cache de un año
+			# e inmutable, pero SOLO si el archivo existe de verdad.
+			@assetReal {
+				path /assets/*
+				file
+			}
+			header @assetReal Cache-Control "public, max-age=31536000, immutable"
+
+			# /assets/* que NO existe: 404 real, ANTES de try_files -- si
+			# no, el fallback del SPA serviría index.html con 200 (y
+			# heredaría el Cache-Control de arriba) para un bundle
+			# borrado o una ruta mal escrita.
+			@assetFaltante {
+				path /assets/*
+				not file
+			}
+			respond @assetFaltante 404
+
+			# Todo lo que NO es /assets/*: index.html, las rutas de
+			# react-router que caen al fallback, sw.js,
+			# manifest.webmanifest, workbox-*.js e íconos. NUNCA deben
+			# ser immutable -- son justamente los archivos sin hash que
+			# anuncian un deploy nuevo. "no-cache" (no "no-store"): el
+			# navegador guarda la copia pero SIEMPRE la revalida con
+			# ETag antes de usarla.
+			@noAsset {
+				not path /assets/*
+			}
+			header @noAsset Cache-Control "no-cache"
+
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }
 
@@ -109,10 +149,36 @@
 		reverse_proxy backend:3000
 	}
 
+	# Mismo criterio de cache que en el host de negocio (ver comentarios
+	# ahí): /assets/* con hash -> un año e inmutable, solo si existe de
+	# verdad; si no existe -> 404 real; todo lo demás -> no-cache.
 	handle {
 		root * /srv
-		try_files {path} /index.html
-		file_server
+
+		# "route": mismo motivo que en el host de negocio (ver ese
+		# comentario) -- preserva el orden escrito para que el 404 de
+		# abajo corra antes que try_files.
+		route {
+			@assetReal {
+				path /assets/*
+				file
+			}
+			header @assetReal Cache-Control "public, max-age=31536000, immutable"
+
+			@assetFaltante {
+				path /assets/*
+				not file
+			}
+			respond @assetFaltante 404
+
+			@noAsset {
+				not path /assets/*
+			}
+			header @noAsset Cache-Control "no-cache"
+
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }
 
